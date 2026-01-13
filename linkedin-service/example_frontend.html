@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LinkedIn Data Collector - Stateless API Demo</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            max-width: 600px;
+            width: 100%;
+            padding: 40px;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+
+        .section {
+            margin-bottom: 30px;
+        }
+
+        .section-title {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #667eea;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            color: #333;
+            font-weight: 500;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 5px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.3s;
+            width: 100%;
+        }
+
+        button:hover {
+            background: #5568d3;
+        }
+
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        .button-secondary {
+            background: #764ba2;
+            margin-top: 10px;
+        }
+
+        .button-secondary:hover {
+            background: #63398b;
+        }
+
+        .info-box {
+            background: #f0f4ff;
+            border-left: 4px solid #667eea;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 15px;
+            font-size: 13px;
+            color: #555;
+        }
+
+        .success-box {
+            background: #f0fdf4;
+            border-left: 4px solid #22c55e;
+            padding: 15px;
+            border-radius: 5px;
+            color: #166534;
+            margin-bottom: 15px;
+            font-size: 13px;
+        }
+
+        .error-box {
+            background: #fef2f2;
+            border-left: 4px solid #ef4444;
+            padding: 15px;
+            border-radius: 5px;
+            color: #991b1b;
+            margin-bottom: 15px;
+            font-size: 13px;
+        }
+
+        .status {
+            padding: 12px;
+            border-radius: 5px;
+            margin-bottom: 15px;
+            font-size: 13px;
+            display: none;
+        }
+
+        .status.show {
+            display: block;
+        }
+
+        .status.loading {
+            background: #fef3c7;
+            color: #92400e;
+            border-left: 4px solid #fbbf24;
+        }
+
+        .status.success {
+            background: #f0fdf4;
+            color: #166534;
+            border-left: 4px solid #22c55e;
+        }
+
+        .status.error {
+            background: #fef2f2;
+            color: #991b1b;
+            border-left: 4px solid #ef4444;
+        }
+
+        .token-display {
+            background: #f3f4f6;
+            border: 1px solid #e5e7eb;
+            border-radius: 5px;
+            padding: 12px;
+            margin-bottom: 15px;
+            word-break: break-all;
+            font-family: "Monaco", "Courier New", monospace;
+            font-size: 12px;
+            color: #374151;
+            max-height: 100px;
+            overflow-y: auto;
+        }
+
+        .data-display {
+            background: #f3f4f6;
+            border: 1px solid #e5e7eb;
+            border-radius: 5px;
+            padding: 15px;
+            margin-bottom: 15px;
+            overflow-x: auto;
+        }
+
+        .data-display pre {
+            margin: 0;
+            font-size: 12px;
+            color: #374151;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        .summary {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .summary-item {
+            background: #f3f4f6;
+            padding: 12px;
+            border-radius: 5px;
+            text-align: center;
+        }
+
+        .summary-item-value {
+            font-size: 20px;
+            font-weight: 700;
+            color: #667eea;
+        }
+
+        .summary-item-label {
+            font-size: 12px;
+            color: #666;
+            margin-top: 5px;
+        }
+
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>🔗 LinkedIn Data Collector</h1>
+        <p class="subtitle">Stateless OAuth Demo - Fetch all your LinkedIn data in one request</p>
+
+        <!-- Step 1: Login -->
+        <div class="section">
+            <div class="section-title">Step 1: Authenticate with LinkedIn</div>
+            <div class="form-group">
+                <label for="userId">LinkedIn User ID (or any identifier):</label>
+                <input type="text" id="userId" placeholder="e.g., john-doe-123" value="test-user">
+            </div>
+            <button onclick="performLogin()">🔐 Login with LinkedIn</button>
+            <div class="info-box">
+                <strong>What happens:</strong> You'll be redirected to LinkedIn to authenticate. After authentication,
+                you'll automatically return here with your access token.
+            </div>
+        </div>
+
+        <!-- Step 2: Token Display (after callback) -->
+        <div class="section hidden" id="tokenSection">
+            <div class="section-title">Step 2: Your Access Token</div>
+            <div class="success-box">
+                <strong>✓ Authentication successful!</strong> Your token is below (valid for 5184000 seconds / ~60
+                days).
+            </div>
+            <div>
+                <label>User ID:</label>
+                <div class="token-display" id="userIdDisplay"></div>
+            </div>
+            <div style="margin-top: 10px;">
+                <label>Access Token:</label>
+                <div class="token-display" id="tokenDisplay"></div>
+            </div>
+            <button onclick="copyToken()" class="button-secondary">📋 Copy Token to Clipboard</button>
+        </div>
+
+        <!-- Step 3: Fetch Data -->
+        <div class="section hidden" id="collectSection">
+            <div class="section-title">Step 3: Fetch Your LinkedIn Data</div>
+            <div class="info-box">
+                <strong>Ready to fetch:</strong> All 6 domains will be fetched in parallel (bio, skills, certifications,
+                educations, occupations, media).
+            </div>
+            <button onclick="performCollect()">📊 Fetch All Data</button>
+        </div>
+
+        <!-- Status Messages -->
+        <div class="status" id="status"></div>
+
+        <!-- Data Display -->
+        <div class="section hidden" id="dataSection">
+            <div class="section-title">Step 4: Your LinkedIn Data</div>
+            <div id="summaryContainer"></div>
+            <button onclick="toggleDataDisplay()" class="button-secondary">📄 Toggle Full Data View</button>
+            <div class="data-display hidden" id="dataDisplay"></div>
+        </div>
+
+        <!-- Instructions -->
+        <div class="section" id="instructionsSection">
+            <div class="section-title">ℹ️ How It Works</div>
+            <div class="info-box">
+                <p style="margin-bottom: 10px;"><strong>1. Login:</strong> Enter a user ID and click "Login with
+                    LinkedIn"</p>
+                <p style="margin-bottom: 10px;"><strong>2. Redirect:</strong> You're sent to LinkedIn for authentication
+                </p>
+                <p style="margin-bottom: 10px;"><strong>3. Callback:</strong> LinkedIn redirects back with your access
+                    token in the URL</p>
+                <p style="margin-bottom: 10px;"><strong>4. Token Capture:</strong> JavaScript captures the token from
+                    URL parameters</p>
+                <p><strong>5. Fetch Data:</strong> Use the token to fetch all your LinkedIn data in one request
+                    (stateless, nothing stored)</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = "http://localhost:8000/api";
+
+        // Check if we're on the callback page with token in URL
+        window.addEventListener('load', () => {
+            const params = new URLSearchParams(window.location.search);
+            const accessToken = params.get('access_token');
+            const userId = params.get('user_id');
+            const expiresIn = params.get('expires_in');
+
+            if (accessToken && userId) {
+                // Store token in localStorage (or sessionStorage for more security)
+                localStorage.setItem('access_token', accessToken);
+                localStorage.setItem('user_id', userId);
+                localStorage.setItem('expires_in', expiresIn);
+
+                // Display the token
+                displayToken(userId, accessToken);
+
+                // Clean up URL (remove token from address bar)
+                window.history.replaceState({}, document.title, window.location.pathname);
+
+                // Hide instructions
+                document.getElementById('instructionsSection').classList.add('hidden');
+            }
+        });
+
+        async function performLogin() {
+            const userId = document.getElementById('userId').value.trim();
+
+            if (!userId) {
+                showStatus('Please enter a User ID', 'error');
+                return;
+            }
+
+            showStatus('Redirecting to LinkedIn...', 'loading');
+
+            try {
+                const response = await fetch(`${API_BASE}/auth/linkedin/login?user_id=${encodeURIComponent(userId)}`);
+                const data = await response.json();
+
+                if (data.auth_url) {
+                    // Redirect to LinkedIn
+                    window.location.href = data.auth_url;
+                } else {
+                    showStatus('Failed to get authorization URL', 'error');
+                }
+            } catch (error) {
+                showStatus(`Error: ${error.message}`, 'error');
+            }
+        }
+
+        function displayToken(userId, accessToken) {
+            document.getElementById('tokenSection').classList.remove('hidden');
+            document.getElementById('collectSection').classList.remove('hidden');
+            document.getElementById('userIdDisplay').textContent = userId;
+            document.getElementById('tokenDisplay').textContent = accessToken;
+            showStatus('✓ Token received! You can now fetch your LinkedIn data.', 'success');
+        }
+
+        function copyToken() {
+            const token = localStorage.getItem('access_token');
+            navigator.clipboard.writeText(token).then(() => {
+                showStatus('Token copied to clipboard!', 'success');
+            });
+        }
+
+        async function performCollect() {
+            const userId = localStorage.getItem('user_id');
+            const accessToken = localStorage.getItem('access_token');
+
+            if (!userId || !accessToken) {
+                showStatus('Missing user ID or access token. Please authenticate first.', 'error');
+                return;
+            }
+
+            showStatus('<span class="spinner"></span>Fetching all domains...', 'loading');
+
+            try {
+                const response = await fetch(
+                    `${API_BASE}/data/collect?user_id=${encodeURIComponent(userId)}&access_token=${encodeURIComponent(accessToken)}`,
+                    { method: 'POST' }
+                );
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+
+                const data = await response.json();
+
+                if (data.data) {
+                    displayData(data);
+                    showStatus('✓ Data fetched successfully!', 'success');
+                } else {
+                    showStatus('Unexpected response format', 'error');
+                }
+            } catch (error) {
+                showStatus(`Error fetching data: ${error.message}`, 'error');
+                console.error(error);
+            }
+        }
+
+        function displayData(data) {
+            document.getElementById('dataSection').classList.remove('hidden');
+
+            // Display summary
+            const summary = data.summary;
+            const summaryHtml = `
+                <div class="summary">
+                    <div class="summary-item">
+                        <div class="summary-item-value">${summary.total_domains}</div>
+                        <div class="summary-item-label">Total Domains</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="summary-item-value" style="color: #22c55e;">${summary.successful}</div>
+                        <div class="summary-item-label">Successful</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="summary-item-value" style="color: #ef4444;">${summary.failed}</div>
+                        <div class="summary-item-label">Failed</div>
+                    </div>
+                </div>
+            `;
+            document.getElementById('summaryContainer').innerHTML = summaryHtml;
+
+            // Store full data for display
+            document.getElementById('dataDisplay').innerHTML =
+                '<pre>' + JSON.stringify(data, null, 2) + '</pre>';
+        }
+
+        function toggleDataDisplay() {
+            const display = document.getElementById('dataDisplay');
+            display.classList.toggle('hidden');
+        }
+
+        function showStatus(message, type) {
+            const statusEl = document.getElementById('status');
+            statusEl.innerHTML = message;
+            statusEl.className = `status show ${type}`;
+        }
+    </script>
+</body>
+
+</html>

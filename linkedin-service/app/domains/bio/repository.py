@@ -1,6 +1,6 @@
 class BioRepository:
     def __init__(self, db):
-        self._col = db.get_collection("bio")
+        self._col = db.get_collection("bio") if db else None
 
     def insert(self, item):
         return self._col.insert_one(item).inserted_id

@@ -1,6 +1,6 @@
 class CertificationsRepository:
     def __init__(self, db):
-        self._col = db.get_collection("certifications")
+        self._col = db.get_collection("certifications") if db else None
 
     def insert(self, item):
         return self._col.insert_one(item).inserted_id

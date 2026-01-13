@@ -14,14 +14,8 @@ T = TypeVar("T")
 
 
 class BaseDomainService(Generic[T]):
-    def __init__(self, repository):
-        self.repository = repository
-
-    def create(self, item: T):
-        return self.repository.insert(item)
-
-    def get(self, item_id: str):
-        return self.repository.get(item_id)
+    def __init__(self):
+        pass
 
     async def fetch_snapshot(self, access_token: str, domain: str, start: int = 0, count: int = 10,
                                 version: Optional[str] = None, _acc: Optional[list] = None, _depth: int = 0):

@@ -1,6 +1,6 @@
 class MediaRepository:
     def __init__(self, db):
-        self._col = db.get_collection("media")
+        self._col = db.get_collection("media") if db else None
 
     def insert(self, item):
         return self._col.insert_one(item).inserted_id

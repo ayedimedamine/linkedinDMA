@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 import logging
 import time
@@ -13,7 +14,6 @@ access_logger = logging.getLogger("app.access")
 
 from .api import auth, data
 from .api.exception_handlers import register_exception_handlers
-from .storage.mongodb import get_client
 from fastapi import Request
 
 
@@ -28,25 +28,11 @@ def load_openapi_schema():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    logger.info("linkedin-service starting")
-    # Initialize MongoDB connection on startup
-    try:
-        get_client()
-        logger.info("MongoDB connection established")
-    except Exception as e:
-        logger.error("Failed to initialize MongoDB: %s", e)
-        raise
-    
+    logger.info("linkedin-service starting (stateless mode - no database)")
     try:
         yield
     finally:
         logger.info("linkedin-service shutting down")
-        # Close MongoDB connection on shutdown
-        try:
-            get_client().close()
-            logger.info("MongoDB connection closed")
-        except Exception as e:
-            logger.warning("Error closing MongoDB connection: %s", e)
 
 
 app = FastAPI(
@@ -63,6 +49,22 @@ custom_openapi = load_openapi_schema()
 if custom_openapi:
     app.openapi_schema = custom_openapi
     logger.info("Custom OpenAPI schema loaded from openapi.json")
+
+
+# CORS middleware - allow frontend origins
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:3000",
+        "http://127.0.0.1:5500",
+        "http://localhost:5500",
+        "http://127.0.0.1:8080",
+        "http://localhost:8080",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 # Request logging middleware

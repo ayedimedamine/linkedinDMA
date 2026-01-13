@@ -3,7 +3,7 @@ from typing import Dict
 
 class SkillsRepository:
     def __init__(self, db):
-        self._col = db.get_collection("skills")
+        self._col = db.get_collection("skills") if db else None
 
     def insert(self, item: Dict):
         res = self._col.insert_one(item)

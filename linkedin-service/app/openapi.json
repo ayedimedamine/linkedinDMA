@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "LinkedIn Data Management API",
-    "description": "A comprehensive API service for managing LinkedIn user data through OAuth integration.\n\n## Features\n\n* **OAuth Authentication**: Secure LinkedIn OAuth 2.0 integration\n* **Profile Data Collection**: Fetch and store LinkedIn profile information\n* **Skills Management**: Retrieve and manage user skills data\n* **Certifications**: Access user certifications and credentials\n* **Education History**: Manage educational background information\n* **Work Experience**: Retrieve professional occupation history\n* **Media Content**: Access rich media content from LinkedIn profiles\n* **Background Tasks**: Asynchronous data collection from multiple domains\n\n## Authentication\n\nThis API uses LinkedIn OAuth 2.0 for authentication. Users must:\n1. Initiate OAuth flow via `/api/auth/linkedin/login`\n2. Complete LinkedIn authorization\n3. Receive callback with access token\n4. Use token for subsequent API calls\n\n## Rate Limiting\n\nLinkedIn API has rate limits. This service implements:\n- Automatic retry with exponential backoff\n- Rate limit error handling (429 status)\n- Request throttling",
+    "description": "A stateless API service for collecting LinkedIn user data through OAuth integration.\n\n## Features\n\n* **Stateless Architecture**: No data persistence - all data returned directly to client\n* **OAuth Authentication**: Secure LinkedIn OAuth 2.0 integration with redirect pattern\n* **Parallel Data Collection**: Fetch all LinkedIn domains concurrently in a single request\n* **Domain Coverage**: Bio, Skills, Certifications, Education, Occupations, Media\n\n## Authentication Flow\n\n1. **Initiate OAuth**: Call `/api/auth/linkedin/login?user_id=your-id`\n2. **User Authorization**: Redirect to LinkedIn for authentication\n3. **Callback**: LinkedIn redirects back with token in URL parameters\n4. **Token Capture**: Frontend JavaScript captures token from URL\n5. **Data Collection**: Use token to call `/api/data/collect`\n\n## Key Differences from Traditional APIs\n\n- **No Token Storage**: Access tokens are returned to client, not stored server-side\n- **No Data Storage**: All LinkedIn data returned directly, not persisted\n- **Single Endpoint**: One `/collect` endpoint fetches all domains in parallel\n- **Client Responsibility**: Client manages tokens and data storage\n\n## Rate Limiting\n\nLinkedIn API has rate limits. This service implements:\n- Automatic retry with exponential backoff\n- Rate limit error handling (429 status)\n- Request throttling",
     "version": "1.0.0",
     "contact": {
       "name": "LinkedIn Service API Support",
@@ -30,11 +30,11 @@
     },
     {
       "name": "auth",
-      "description": "OAuth authentication endpoints for LinkedIn integration"
+      "description": "OAuth authentication endpoints for LinkedIn integration (stateless)"
     },
     {
       "name": "data",
-      "description": "Data collection and retrieval endpoints for LinkedIn profile data"
+      "description": "Stateless data collection endpoint - fetches all LinkedIn domains in parallel"
     }
   ],
   "paths": {
@@ -102,7 +102,7 @@
       "get": {
         "tags": ["auth"],
         "summary": "Initiate LinkedIn OAuth flow",
-        "description": "Generate LinkedIn authorization URL with encoded user_id in state parameter",
+        "description": "Generate LinkedIn authorization URL with encoded user_id in state parameter. Returns auth_url that client should redirect to.",
         "operationId": "login",
         "parameters": [
           {
@@ -112,8 +112,8 @@
             "schema": {
               "type": "string"
             },
-            "description": "User identifier to associate with OAuth token",
-            "example": "user123"
+            "description": "User identifier to associate with OAuth session",
+            "example": "test-user"
           }
         ],
         "responses": {
@@ -122,10 +122,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LoginResponse"
+                  "type": "object",
+                  "properties": {
+                    "auth_url": {
+                      "type": "string",
+                      "description": "LinkedIn OAuth authorization URL",
+                      "example": "https://www.linkedin.com/oauth/v2/authorization?response_type=code&client_id=xxx&state=encoded_state&scope=openid+profile&redirect_uri=http://localhost:8000/api/auth/linkedin/callback"
+                    }
+                  },
+                  "required": ["auth_url"]
                 },
                 "example": {
-                  "auth_url": "https://www.linkedin.com/oauth/v2/authorization?response_type=code&client_id=xxx&state=encoded_state&scope=openid+profile&redirect_uri=http://localhost:8000/callback"
+                  "auth_url": "https://www.linkedin.com/oauth/v2/authorization?response_type=code&client_id=xxx&state=InRlc3QtdXNlciI%3D&scope=openid+profile&redirect_uri=http://localhost:8000/api/auth/linkedin/callback"
                 }
               }
             }
@@ -136,8 +144,8 @@
     "/api/auth/linkedin/callback": {
       "get": {
         "tags": ["auth"],
-        "summary": "OAuth callback from LinkedIn",
-        "description": "Receives authorization code from LinkedIn and exchanges it for access token",
+        "summary": "OAuth callback from LinkedIn (redirect pattern)",
+        "description": "Receives authorization code from LinkedIn, exchanges it for access token, and redirects to frontend with token in URL parameters. The frontend URL is configured via FRONTEND_URL environment variable (default: http://localhost:5500).\n\n**Redirect URL Format**: `{FRONTEND_URL}?user_id={user_id}&access_token={token}&expires_in={seconds}`\n\n**Important**: This is NOT a JSON API endpoint - it returns an HTTP 302 redirect. The browser automatically follows the redirect and the frontend JavaScript captures the token from URL parameters.",
         "operationId": "callback",
         "parameters": [
           {
@@ -160,64 +168,37 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Token successfully stored",
-            "content": {
-              "text/plain": {
+          "302": {
+            "description": "Redirect to frontend with token in URL parameters",
+            "headers": {
+              "Location": {
                 "schema": {
                   "type": "string",
-                  "example": "linkedin token generated"
-                }
+                  "example": "http://localhost:5500?user_id=test-user&access_token=AQV...&expires_in=5184000"
+                },
+                "description": "Frontend URL with token as query parameters"
               }
             }
           },
           "400": {
-            "$ref": "#/components/responses/InvalidState"
-          }
-        }
-      }
-    },
-    "/api/auth/linkedin/{user_id}/token": {
-      "get": {
-        "tags": ["auth"],
-        "summary": "Get user's access token",
-        "description": "Retrieve the stored access token for a user",
-        "operationId": "getToken",
-        "parameters": [
-          {
-            "name": "user_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "User identifier",
-            "example": "user123"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Access token retrieved",
+            "description": "Invalid state parameter",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/MissingToken"
           }
         }
       }
     },
-    "/api/data/bio": {
+    "/api/data/collect": {
       "post": {
         "tags": ["data"],
-        "summary": "Collect LinkedIn bio data",
-        "description": "Fetch and store LinkedIn profile bio data for a user",
-        "operationId": "collect_bio",
+        "summary": "Collect all LinkedIn domains in parallel (stateless)",
+        "description": "Fetches all 6 LinkedIn domains concurrently and returns the data directly. No data is stored on the server.\n\n**Domains Fetched**:\n- Bio (profile information)\n- Skills\n- Certifications\n- Education\n- Occupations (work experience)\n- Media (rich media content)\n\n**Process**:\n1. All 6 domains are fetched in parallel using asyncio.gather()\n2. Results are returned immediately with success/error status per domain\n3. No persistence - client is responsible for storing data\n\n**Performance**: Typical response time 2-5 seconds depending on LinkedIn API response times.",
+        "operationId": "collect_all_domains",
         "parameters": [
           {
             "name": "user_id",
@@ -226,506 +207,102 @@
             "schema": {
               "type": "string"
             },
-            "description": "User identifier",
-            "example": "user123"
+            "description": "LinkedIn user identifier",
+            "example": "test-user"
+          },
+          {
+            "name": "access_token",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Valid LinkedIn OAuth access token (obtained from callback)",
+            "example": "AQV..."
           }
         ],
         "responses": {
           "200": {
-            "description": "Bio data collected successfully",
+            "description": "Data collection completed (may include partial failures)",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CollectionResponse"
+                  "$ref": "#/components/schemas/CollectResponse"
                 },
                 "example": {
-                  "user_id": "user123",
-                  "status": "bio_collected",
-                  "data": []
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/AuthError"
-          },
-          "502": {
-            "$ref": "#/components/responses/ExternalServiceError"
-          }
-        }
-      },
-      "get": {
-        "tags": ["data"],
-        "summary": "Get LinkedIn bio data",
-        "description": "Retrieve stored LinkedIn bio data for a user",
-        "operationId": "get_bio",
-        "parameters": [
-          {
-            "name": "user_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "example": "user123"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Bio data retrieved",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DataResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          }
-        }
-      }
-    },
-    "/api/data/skills": {
-      "post": {
-        "tags": ["data"],
-        "summary": "Collect LinkedIn skills data",
-        "description": "Fetch and store LinkedIn skills data for a user",
-        "operationId": "collect_skills",
-        "parameters": [
-          {
-            "name": "user_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Skills data collected",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CollectionResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/AuthError"
-          },
-          "502": {
-            "$ref": "#/components/responses/ExternalServiceError"
-          }
-        }
-      },
-      "get": {
-        "tags": ["data"],
-        "summary": "Get LinkedIn skills data",
-        "description": "Retrieve stored skills data",
-        "operationId": "get_skills",
-        "parameters": [
-          {
-            "name": "user_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Skills data retrieved",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DataResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          }
-        }
-      }
-    },
-    "/api/data/certifications": {
-      "post": {
-        "tags": ["data"],
-        "summary": "Collect certifications data",
-        "operationId": "collect_certifications",
-        "parameters": [
-          {
-            "name": "user_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Certifications collected",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CollectionResponse"
-                }
-              }
-            }
-          }
-        }
-      },
-      "get": {
-        "tags": ["data"],
-        "summary": "Get certifications data",
-        "operationId": "get_certifications",
-        "parameters": [
-          {
-            "name": "user_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Certifications retrieved",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DataResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          }
-        }
-      }
-    },
-    "/api/data/occupations": {
-      "post": {
-        "tags": ["data"],
-        "summary": "Collect occupations data",
-        "operationId": "collect_occupations",
-        "parameters": [
-          {
-            "name": "user_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Occupations collected",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CollectionResponse"
-                }
-              }
-            }
-          }
-        }
-      },
-      "get": {
-        "tags": ["data"],
-        "summary": "Get occupations data",
-        "operationId": "get_occupations",
-        "parameters": [
-          {
-            "name": "user_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Occupations retrieved",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DataResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          }
-        }
-      }
-    },
-    "/api/data/educations": {
-      "post": {
-        "tags": ["data"],
-        "summary": "Collect educations data",
-        "operationId": "collect_educations",
-        "parameters": [
-          {
-            "name": "user_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Educations collected",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CollectionResponse"
-                }
-              }
-            }
-          }
-        }
-      },
-      "get": {
-        "tags": ["data"],
-        "summary": "Get educations data",
-        "operationId": "get_educations",
-        "parameters": [
-          {
-            "name": "user_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Educations retrieved",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DataResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          }
-        }
-      }
-    },
-    "/api/data/media": {
-      "post": {
-        "tags": ["data"],
-        "summary": "Collect media data",
-        "operationId": "collect_media",
-        "parameters": [
-          {
-            "name": "user_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Media collected",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CollectionResponse"
-                }
-              }
-            }
-          }
-        }
-      },
-      "get": {
-        "tags": ["data"],
-        "summary": "Get media data",
-        "operationId": "get_media",
-        "parameters": [
-          {
-            "name": "user_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Media retrieved",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DataResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          }
-        }
-      }
-    },
-    "/api/data/tasks/collect": {
-      "post": {
-        "tags": ["data"],
-        "summary": "Start background data collection task",
-        "description": "Initiates asynchronous collection of all domain data (bio, skills, certifications, etc.)",
-        "operationId": "start_all_domains_task",
-        "parameters": [
-          {
-            "name": "user_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Task started",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "task_id": {
-                      "type": "string"
+                  "user_id": "test-user",
+                  "timestamp": "2026-01-13T16:30:00.000000",
+                  "data": {
+                    "bio": {
+                      "_id": "test-user",
+                      "user_id": "test-user",
+                      "firstName": "John",
+                      "lastName": "Doe",
+                      "headline": "Software Engineer"
                     },
-                    "status": {
-                      "type": "string",
-                      "example": "queued"
+                    "skills": {
+                      "_id": "test-user",
+                      "skills": [
+                        { "name": "Python", "endorsements": 25 },
+                        { "name": "FastAPI", "endorsements": 10 }
+                      ]
+                    },
+                    "certifications": {
+                      "_id": "test-user",
+                      "certifications": []
+                    },
+                    "educations": {
+                      "_id": "test-user",
+                      "educations": []
+                    },
+                    "occupations": {
+                      "_id": "test-user",
+                      "positions": []
+                    },
+                    "media": {
+                      "_id": "test-user",
+                      "media": []
                     }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/data/tasks/{task_id}": {
-      "get": {
-        "tags": ["data"],
-        "summary": "Get task status",
-        "description": "Retrieve the status of a background collection task",
-        "operationId": "get_task_status",
-        "parameters": [
-          {
-            "name": "task_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Task status",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "_id": {
-                      "type": "string"
-                    },
-                    "status": {
-                      "type": "string"
-                    },
-                    "progress": {
-                      "type": "object"
-                    }
+                  },
+                  "errors": {},
+                  "summary": {
+                    "total_domains": 6,
+                    "successful": 6,
+                    "failed": 0
                   }
                 }
               }
             }
           },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          }
-        }
-      }
-    },
-    "/api/data/all": {
-      "get": {
-        "tags": ["data"],
-        "summary": "Get all data for a user",
-        "description": "Retrieve all domain data (bio, skills, certifications, educations, occupations, media) in one request",
-        "operationId": "get_all_data",
-        "parameters": [
-          {
-            "name": "user_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "All data retrieved",
+          "401": {
+            "description": "Invalid or expired access token",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AllDataResponse"
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "/api/data/ws/fetch/{user_id}": {
-      "get": {
-        "tags": ["data"],
-        "summary": "WebSocket: Fetch all domains with real-time updates",
-        "description": "**WebSocket Endpoint** - Fetches all LinkedIn domains (bio, skills, certifications, educations, occupations, media) in parallel and streams real-time status updates.\n\n**Connection URL**: `ws://localhost:8000/api/data/ws/fetch/{user_id}`\n\n**Authentication**: Requires valid access token stored in database for the user_id\n\n**Message Flow**:\n1. Client connects to WebSocket\n2. Server validates access token from database\n3. Server sends `all_started` with list of domains\n4. For each domain:\n   - Sends `started` status\n   - Fetches data from LinkedIn\n   - Sends `completed` with data OR `failed` with error\n5. Sends `all_completed` summary with results\n6. Connection closes automatically\n\n**Server Messages**:\n- `{\"status\": \"all_started\", \"domains\": [...], \"timestamp\": \"...\"}`\n- `{\"domain\": \"bio\", \"status\": \"started\", \"timestamp\": \"...\"}`\n- `{\"domain\": \"bio\", \"status\": \"completed\", \"data\": {...}, \"timestamp\": \"...\"}`\n- `{\"domain\": \"bio\", \"status\": \"failed\", \"error\": \"...\", \"timestamp\": \"...\"}`\n- `{\"status\": \"all_completed\", \"summary\": {\"total_domains\": 6, \"successful\": 6, \"failed\": 0, \"errors\": {}}, \"timestamp\": \"...\"}`\n- `{\"status\": \"error\", \"error\": \"...\", \"timestamp\": \"...\"}` (on authentication or system errors)\n\n**Note**: This is a WebSocket endpoint and cannot be tested in Swagger UI. Use the provided `test_websocket.html` file or a WebSocket client.",
-        "operationId": "websocket_fetch_all",
-        "parameters": [
-          {
-            "name": "user_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "LinkedIn user ID"
-          }
-        ],
-        "responses": {
-          "101": {
-            "description": "Switching Protocols - WebSocket connection established"
           },
-          "403": {
-            "description": "Forbidden - Invalid or missing access token"
+          "429": {
+            "description": "LinkedIn API rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "External service (LinkedIn API) error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
@@ -733,160 +310,87 @@
   },
   "components": {
     "schemas": {
-      "LoginResponse": {
+      "CollectResponse": {
         "type": "object",
-        "required": ["auth_url"],
         "properties": {
-          "auth_url": {
+          "user_id": {
             "type": "string",
-            "format": "uri",
-            "description": "LinkedIn OAuth authorization URL"
-          }
-        }
-      },
-      "ErrorResponse": {
-        "type": "object",
-        "required": ["error"],
-        "properties": {
-          "error": {
-            "type": "string",
-            "description": "Error type"
+            "description": "User identifier",
+            "example": "test-user"
           },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO 8601 timestamp of collection",
+            "example": "2026-01-13T16:30:00.000000"
+          },
+          "data": {
+            "type": "object",
+            "description": "Successfully collected domain data",
+            "properties": {
+              "bio": {
+                "type": "object",
+                "description": "Profile bio data"
+              },
+              "skills": {
+                "type": "object",
+                "description": "Skills data"
+              },
+              "certifications": {
+                "type": "object",
+                "description": "Certifications data"
+              },
+              "educations": {
+                "type": "object",
+                "description": "Education history data"
+              },
+              "occupations": {
+                "type": "object",
+                "description": "Work experience data"
+              },
+              "media": {
+                "type": "object",
+                "description": "Rich media content data"
+              }
+            }
+          },
+          "errors": {
+            "type": "object",
+            "description": "Errors encountered per domain (if any)",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "example": {
+              "media": "LinkedIn API returned 404"
+            }
+          },
+          "summary": {
+            "type": "object",
+            "properties": {
+              "total_domains": {
+                "type": "integer",
+                "example": 6
+              },
+              "successful": {
+                "type": "integer",
+                "example": 5
+              },
+              "failed": {
+                "type": "integer",
+                "example": 1
+              }
+            }
+          }
+        },
+        "required": ["user_id", "timestamp", "data", "errors", "summary"]
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
           "detail": {
             "type": "string",
-            "description": "Error details"
-          }
-        }
-      },
-      "CollectionResponse": {
-        "type": "object",
-        "properties": {
-          "user_id": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          },
-          "data": {
-            "type": "array",
-            "items": {
-              "type": "object"
-            }
-          }
-        }
-      },
-      "DataResponse": {
-        "type": "object",
-        "properties": {
-          "user_id": {
-            "type": "string"
-          },
-          "data": {
-            "type": "object"
-          }
-        }
-      },
-      "AllDataResponse": {
-        "type": "object",
-        "properties": {
-          "user_id": {
-            "type": "string"
-          },
-          "bio": {
-            "type": "object",
-            "nullable": true
-          },
-          "skills": {
-            "type": "object",
-            "nullable": true
-          },
-          "certifications": {
-            "type": "object",
-            "nullable": true
-          },
-          "educations": {
-            "type": "object",
-            "nullable": true
-          },
-          "occupations": {
-            "type": "object",
-            "nullable": true
-          },
-          "media": {
-            "type": "object",
-            "nullable": true
-          }
-        }
-      }
-    },
-    "responses": {
-      "NotFound": {
-        "description": "Resource not found",
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/ErrorResponse"
-            },
-            "example": {
-              "error": "not_found",
-              "detail": "Resource not found"
-            }
-          }
-        }
-      },
-      "AuthError": {
-        "description": "Authentication error",
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/ErrorResponse"
-            },
-            "example": {
-              "error": "authentication_error",
-              "detail": "Authentication required"
-            }
-          }
-        }
-      },
-      "MissingToken": {
-        "description": "Missing access token",
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/ErrorResponse"
-            },
-            "example": {
-              "error": "missing_token",
-              "detail": "No token found for user. Please perform LinkedIn OAuth."
-            }
-          }
-        }
-      },
-      "InvalidState": {
-        "description": "Invalid OAuth state parameter",
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/ErrorResponse"
-            },
-            "example": {
-              "error": "invalid_state",
-              "detail": "Invalid state parameter"
-            }
-          }
-        }
-      },
-      "ExternalServiceError": {
-        "description": "External service error",
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/ErrorResponse"
-            },
-            "example": {
-              "error": "external_service_error",
-              "detail": "Failed to communicate with LinkedIn API"
-            }
+            "description": "Error message",
+            "example": "Invalid access token"
           }
         }
       }
