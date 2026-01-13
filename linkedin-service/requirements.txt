@@ -1,0 +1,13 @@
+fastapi>=0.95.0
+uvicorn[standard]>=0.22.0
+httpx>=0.25.0
+# Use Pydantic v2 and include pydantic-settings to provide BaseSettings
+pydantic>=2.0.0
+pydantic-settings>=2.0.0
+requests>=2.31.0
+pymongo>=4.3.0
+python-dotenv>=1.0.0
+
+# dev/test
+pytest>=7.0.0
+pytest-asyncio>=0.21.0

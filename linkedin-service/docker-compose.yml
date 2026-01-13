@@ -1,0 +1,28 @@
+version: "3.9"
+
+services:
+  api:
+    build: .
+    container_name: linkedin-service-api
+    env_file:
+      - .env
+    ports:
+      - "8000:8000"
+    depends_on:
+      - mongo
+    environment:
+      # override to tune worker count if needed
+      - WORKERS=2
+    restart: unless-stopped
+
+  mongo:
+    image: mongo:6.0
+    container_name: linkedin-service-mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/mongo_dev
+    restart: unless-stopped
+
+volumes:
+  mongo_data:
