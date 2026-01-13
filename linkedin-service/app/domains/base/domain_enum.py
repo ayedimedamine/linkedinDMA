@@ -1,0 +1,10 @@
+from enum import Enum
+
+
+class DomainEnum(str, Enum):
+    PROFILE = "PROFILE"
+    EDUCATION = "EDUCATION"
+    CERTIFICATIONS = "CERTIFICATIONS"
+    POSITIONS = "POSITIONS"
+    RICH_MEDIA = "RICH_MEDIA"
+    SKILLS = "SKILLS"

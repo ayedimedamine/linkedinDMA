@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LinkedIn Data Fetcher - WebSocket Test</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            color: #0077b5;
+            margin-bottom: 30px;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        input {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #0077b5;
+        }
+
+        button {
+            background: #0077b5;
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        button:hover {
+            background: #005885;
+        }
+
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        #status {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 5px;
+            font-weight: 600;
+        }
+
+        #status.connecting {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        #status.connected {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        #status.error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        #status.disconnected {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+
+        .events {
+            margin-top: 30px;
+        }
+
+        .event {
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 5px;
+            border-left: 4px solid;
+            background: #f8f9fa;
+        }
+
+        .event.started {
+            border-color: #17a2b8;
+            background: #d1ecf1;
+        }
+
+        .event.completed {
+            border-color: #28a745;
+            background: #d4edda;
+        }
+
+        .event.failed {
+            border-color: #dc3545;
+            background: #f8d7da;
+        }
+
+        .event.summary {
+            border-color: #6c757d;
+            background: #e2e3e5;
+        }
+
+        .event-header {
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+
+        .event-time {
+            font-size: 12px;
+            color: #6c757d;
+            margin-bottom: 10px;
+        }
+
+        .event-data {
+            background: #fff;
+            padding: 10px;
+            border-radius: 3px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            max-height: 300px;
+            overflow: auto;
+            white-space: pre-wrap;
+        }
+
+        .progress {
+            margin-top: 20px;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 30px;
+            background: #e9ecef;
+            border-radius: 5px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: #0077b5;
+            transition: width 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 600;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>🔵 LinkedIn Data Fetcher - WebSocket Test</h1>
+
+        <div class="input-group">
+            <label for="userId">LinkedIn User ID:</label>
+            <input type="text" id="userId" placeholder="e.g., linkedin_user_123" value="linkedin_user_123">
+        </div>
+
+        <button id="connectBtn" onclick="startFetch(); return false;">Start Fetching All Domains</button>
+
+        <div id="status" class="disconnected">Disconnected</div>
+
+        <div class="progress" id="progressContainer" style="display: none;">
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill">0%</div>
+            </div>
+        </div>
+
+        <div class="events">
+            <h2>Events Log:</h2>
+            <div id="events"></div>
+        </div>
+    </div>
+
+    <script>
+        let ws = null;
+        const totalDomains = 6;
+        let completedDomains = 0;
+
+        function updateStatus(message, className) {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            status.className = className;
+        }
+
+        function updateProgress() {
+            const percentage = Math.round((completedDomains / totalDomains) * 100);
+            const progressFill = document.getElementById('progressFill');
+            progressFill.style.width = percentage + '%';
+            progressFill.textContent = percentage + '%';
+        }
+
+        function addEvent(type, domain, data, error) {
+            const eventsDiv = document.getElementById('events');
+            const eventDiv = document.createElement('div');
+            eventDiv.className = `event ${type}`;
+
+            const timestamp = new Date().toLocaleTimeString();
+            let content = `<div class="event-time">${timestamp}</div>`;
+
+            if (domain) {
+                content += `<div class="event-header">Domain: ${domain} - ${type.toUpperCase()}</div>`;
+            } else {
+                content += `<div class="event-header">${type.toUpperCase()}</div>`;
+            }
+
+            if (error) {
+                content += `<div style="color: #721c24; margin-top: 10px;"><strong>Error:</strong> ${error}</div>`;
+            }
+
+            if (data) {
+                content += `<div class="event-data">${JSON.stringify(data, null, 2)}</div>`;
+            }
+
+            eventDiv.innerHTML = content;
+            eventsDiv.insertBefore(eventDiv, eventsDiv.firstChild);
+        }
+
+        function startFetch() {
+            const userId = document.getElementById('userId').value;
+
+            if (!userId) {
+                alert('Please enter a User ID');
+                return false;
+            }
+
+            // Clear previous events
+            document.getElementById('events').innerHTML = '';
+            completedDomains = 0;
+
+            // Show progress bar
+            document.getElementById('progressContainer').style.display = 'block';
+            updateProgress();
+
+            // Disable button
+            document.getElementById('connectBtn').disabled = true;
+
+            // Connect WebSocket
+            const wsUrl = `ws://localhost:8000/api/data/ws/fetch/${userId}`;
+            updateStatus('Connecting to WebSocket...', 'connecting');
+
+            ws = new WebSocket(wsUrl);
+
+            ws.onopen = function () {
+                updateStatus('Connected - Fetching all domains...', 'connected');
+            };
+
+            ws.onmessage = function (event) {
+                const message = JSON.parse(event.data);
+                console.log('Received:', message);
+
+                if (message.status === 'all_started') {
+                    updateStatus(`Fetching ${message.domains.length} domains in parallel...`, 'connected');
+                    addEvent('started', null, message, null);
+                }
+                else if (message.domain) {
+                    if (message.status === 'started') {
+                        addEvent('started', message.domain, null, null);
+                    }
+                    else if (message.status === 'completed') {
+                        completedDomains++;
+                        updateProgress();
+                        addEvent('completed', message.domain, message.data, null);
+                        updateStatus(`Progress: ${completedDomains}/${totalDomains} domains completed`, 'connected');
+                    }
+                    else if (message.status === 'failed') {
+                        completedDomains++;
+                        updateProgress();
+                        addEvent('failed', message.domain, null, message.error);
+                        updateStatus(`Progress: ${completedDomains}/${totalDomains} domains (1+ failed)`, 'error');
+                    }
+                }
+                else if (message.status === 'all_completed') {
+                    const summary = message.summary;
+                    updateStatus(
+                        `✓ All completed! Success: ${summary.successful}, Failed: ${summary.failed}`,
+                        summary.failed > 0 ? 'error' : 'connected'
+                    );
+                    addEvent('summary', null, summary, null);
+                    document.getElementById('connectBtn').disabled = false;
+                }
+                else if (message.status === 'error') {
+                    updateStatus(`Error: ${message.error}`, 'error');
+                    addEvent('failed', null, null, message.error);
+                    document.getElementById('connectBtn').disabled = false;
+                }
+            };
+
+            ws.onerror = function (error) {
+                console.error('WebSocket error:', error);
+                updateStatus('WebSocket error occurred', 'error');
+                document.getElementById('connectBtn').disabled = false;
+            };
+
+            ws.onclose = function () {
+                updateStatus('WebSocket connection closed', 'disconnected');
+                document.getElementById('connectBtn').disabled = false;
+            };
+
+            return false;
+        }
+    </script>
+</body>
+
+</html>
