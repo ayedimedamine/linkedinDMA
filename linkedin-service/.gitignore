@@ -21,6 +21,7 @@ wheels/
 *.egg
 MANIFEST
 .github/
+copilot-instructions.md
 # Virtual environments
 venv/
 ENV/
