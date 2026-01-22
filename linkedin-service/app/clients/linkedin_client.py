@@ -25,7 +25,7 @@ class LinkedInClient:
         self.backoff_factor = 0.5
         self._client = httpx.AsyncClient(
             limits=httpx.Limits(max_connections=50, max_keepalive_connections=20),
-            timeout=10.0,
+            timeout=30.0,
         )
 
     def _build_headers(self, headers: Optional[Dict[str, str]] = None, token_header: bool = True) -> Dict[str, str]:

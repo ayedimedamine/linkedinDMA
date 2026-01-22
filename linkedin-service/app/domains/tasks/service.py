@@ -39,7 +39,16 @@ class TasksService:
             self.repo.update(task_id, status="running")
             logger.info(f"Starting all-domains task {task_id} for user {user_id}")
             
-            domain_names = ["bio", "skills", "certifications", "educations", "occupations", "media"]
+            domain_names = [
+                "bio",
+                "skills",
+                "certifications",
+                "educations",
+                "occupations",
+                "media",
+                "email_addresses",
+                "phone_numbers",
+            ]
             results = await asyncio.gather(
                 services["bio"].fetch_and_store(user_id=user_id, access_token=access_token),
                 services["skills"].fetch_and_store(user_id=user_id, access_token=access_token),
@@ -47,6 +56,8 @@ class TasksService:
                 services["educations"].fetch_and_store(user_id=user_id, access_token=access_token),
                 services["occupations"].fetch_and_store(user_id=user_id, access_token=access_token),
                 services["media"].fetch_and_store(user_id=user_id, access_token=access_token),
+                services["email_addresses"].fetch_and_store(user_id=user_id, access_token=access_token),
+                services["phone_numbers"].fetch_and_store(user_id=user_id, access_token=access_token),
                 return_exceptions=True,
             )
             

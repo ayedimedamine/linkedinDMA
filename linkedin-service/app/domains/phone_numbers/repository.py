@@ -1,6 +1,6 @@
-class BioRepository:
+class PhoneNumbersRepository:
     def __init__(self, db):
-        self._col = db.get_collection("bio") if db else None
+        self._col = db.get_collection("phone_numbers") if db else None
 
     def insert(self, item):
         return self._col.insert_one(item).inserted_id

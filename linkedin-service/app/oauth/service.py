@@ -47,7 +47,7 @@ class OAuthService:
                         client_secret=settings.LINKEDIN_CLIENT_SECRET)
 
         client = LinkedInClient()
-        payload = await client.post_token(TOKEN_URL, data.model_dump(), headers=settings.headers, timeout=10)
+        payload = await client.post_token(TOKEN_URL, data.model_dump(), headers=settings.headers, timeout=60)
 
         token = LinkedinToken(**payload)
 

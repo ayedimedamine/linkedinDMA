@@ -5,6 +5,8 @@ from ..domains.certifications.service import CertificationsService
 from ..domains.educations.service import EducationsService
 from ..domains.occupations.service import OccupationsService
 from ..domains.media.service import MediaService
+from ..domains.email_addresses.service import EmailAddressesService
+from ..domains.phone_numbers.service import PhoneNumbersService
 from app.core.exceptions import (
     ExternalServiceError,
 )
@@ -40,6 +42,8 @@ async def collect_all_domains(
         "educations": EducationsService(),
         "occupations": OccupationsService(),
         "media": MediaService(),
+        "email_addresses": EmailAddressesService(),
+        "phone_numbers": PhoneNumbersService(),
     }
     
     results = {}
