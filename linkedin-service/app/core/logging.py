@@ -5,6 +5,8 @@ Provides console and file logging with rotation support for production environme
 import os
 from pathlib import Path
 from logging.config import dictConfig
+from typing import Optional
+from app.core.config import get_settings
 
 
 def get_log_file_path() -> str:
@@ -13,8 +15,9 @@ def get_log_file_path() -> str:
     Returns:
         Path to the log file. Creates logs directory if it doesn't exist.
     """
+    settings = get_settings()
     # Use LOGS_DIR env var if set, otherwise use logs/ in project root
-    logs_dir = os.getenv("LOGS_DIR")
+    logs_dir = settings.LOGS_DIR
     if not logs_dir:
         # Default to logs directory in project root (2 levels up from this file)
         project_root = Path(__file__).resolve().parents[2]
@@ -28,7 +31,7 @@ def get_log_file_path() -> str:
     return str(logs_dir / "linkedin_service.log")
 
 
-def get_logging_config(enable_file_logging: bool = None) -> dict:
+def get_logging_config(enable_file_logging: bool | None = None) -> dict:
     """Generate logging configuration dictionary.
     
     Args:
@@ -38,13 +41,15 @@ def get_logging_config(enable_file_logging: bool = None) -> dict:
     Returns:
         dictConfig-compatible logging configuration.
     """
+    settings = get_settings()
+    
     if enable_file_logging is None:
         # Enable file logging in production or when LOG_TO_FILE=true
-        env = os.getenv("ENVIRONMENT").lower()
-        log_to_file = os.getenv("LOG_TO_FILE", "").lower() in ("true", "1", "yes")
+        env = settings.ENVIRONMENT.lower()
+        log_to_file = settings.LOG_TO_FILE
         enable_file_logging = env == "production" or log_to_file
     
-    log_level = os.getenv("LOG_LEVEL", "INFO").upper()
+    log_level = settings.LOG_LEVEL.upper()
     
     config = {
         "version": 1,
@@ -97,8 +102,8 @@ def get_logging_config(enable_file_logging: bool = None) -> dict:
     # Add file handler if enabled
     if enable_file_logging:
         log_file = get_log_file_path()
-        max_bytes = int(os.getenv("LOG_MAX_BYTES", 10 * 1024 * 1024))  # 10MB default
-        backup_count = int(os.getenv("LOG_BACKUP_COUNT", 5))  # Keep 5 backup files
+        max_bytes = settings.LOG_MAX_BYTES
+        backup_count = settings.LOG_BACKUP_COUNT
         
         config["handlers"]["file"] = {
             "class": "logging.handlers.RotatingFileHandler",
@@ -123,7 +128,7 @@ def get_logging_config(enable_file_logging: bool = None) -> dict:
 DEFAULT_LOGGING = get_logging_config(enable_file_logging=False)
 
 
-def configure_logging(config: dict | None = None, enable_file_logging: bool = None) -> None:
+def configure_logging(config: dict | None = None, enable_file_logging: bool | None = None) -> None:
     """Configure logging for the application.
 
     Args:

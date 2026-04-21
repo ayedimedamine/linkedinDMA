@@ -1,28 +1,31 @@
 from urllib.parse import urlencode
 import logging
 
-from ..config import settings
+from app.core.config import get_settings
 from ..core.exceptions import InvalidStateError
 from .models import LinkedinParams, LinkedinRequest, LinkedinToken
 from app.clients.linkedin_client import LinkedInClient
-from ..core.security import  decode_state, encode_state
+from ..core.security import decode_state, encode_state
+
 logger = logging.getLogger("app.oauth.service")
-AUTH_URL = settings.LINKEDIN_AUTH_URL
-TOKEN_URL = settings.LINKEDIN_TOKEN_URL
 
 
 class OAuthService:
+    def __init__(self):
+        self.settings = get_settings()
+        self.AUTH_URL = self.settings.LINKEDIN_AUTH_URL
+        self.TOKEN_URL = self.settings.LINKEDIN_TOKEN_URL
 
     def build_auth_url(self, user_id: str) -> str:
         state = encode_state(user_id)
         params = LinkedinParams(
             response_type="code",
-            client_id=settings.LINKEDIN_CLIENT_ID,
+            client_id=self.settings.LINKEDIN_CLIENT_ID,
             state=state,
-            scope=settings.LINKEDIN_SCOPE,
-            redirect_uri=settings.LINKEDIN_REDIRECT_URI
+            scope=self.settings.LINKEDIN_SCOPE,
+            redirect_uri=self.settings.LINKEDIN_REDIRECT_URI
         )
-        return f"{AUTH_URL}?{urlencode(params.model_dump())}"
+        return f"{self.AUTH_URL}?{urlencode(params.model_dump(exclude_none=True))}"
     
     def get_userID(self, state: str) -> str:
         try:
@@ -42,12 +45,17 @@ class OAuthService:
         user_id = self.get_userID(state)
         data = LinkedinRequest(grant_type="authorization_code",
                         code=code,
-                        redirect_uri=settings.LINKEDIN_REDIRECT_URI,
-                        client_id=settings.LINKEDIN_CLIENT_ID,
-                        client_secret=settings.LINKEDIN_CLIENT_SECRET)
+                        redirect_uri=self.settings.LINKEDIN_REDIRECT_URI,
+                        client_id=self.settings.LINKEDIN_CLIENT_ID,
+                        client_secret=self.settings.LINKEDIN_CLIENT_SECRET)
 
-        client = LinkedInClient()
-        payload = await client.post_token(TOKEN_URL, data.model_dump(), headers=settings.headers, timeout=60)
+        async with LinkedInClient() as client:
+            payload = await client.post_token(
+                self.TOKEN_URL, 
+                data.model_dump(exclude_none=True), 
+                headers={"Content-Type": "application/x-www-form-urlencoded"}, 
+                timeout=60
+            )
 
         token = LinkedinToken(**payload)
 

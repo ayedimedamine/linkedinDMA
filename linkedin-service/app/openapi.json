@@ -2,138 +2,46 @@
   "openapi": "3.1.0",
   "info": {
     "title": "LinkedIn Data Management API",
-    "description": "A stateless API service for collecting LinkedIn user data through OAuth integration.\n\n## Features\n\n* **Stateless Architecture**: No data persistence - all data returned directly to client\n* **OAuth Authentication**: Secure LinkedIn OAuth 2.0 integration with redirect pattern\n* **Parallel Data Collection**: Fetch all LinkedIn domains concurrently in a single request\n* **Domain Coverage**: Bio, Skills, Certifications, Education, Occupations, Media\n\n## Authentication Flow\n\n1. **Initiate OAuth**: Call `/api/auth/linkedin/login?user_id=your-id`\n2. **User Authorization**: Redirect to LinkedIn for authentication\n3. **Callback**: LinkedIn redirects back with token in URL parameters\n4. **Token Capture**: Frontend JavaScript captures token from URL\n5. **Data Collection**: Use token to call `/api/data/collect`\n\n## Key Differences from Traditional APIs\n\n- **No Token Storage**: Access tokens are returned to client, not stored server-side\n- **No Data Storage**: All LinkedIn data returned directly, not persisted\n- **Single Endpoint**: One `/collect` endpoint fetches all domains in parallel\n- **Client Responsibility**: Client manages tokens and data storage\n\n## Rate Limiting\n\nLinkedIn API has rate limits. This service implements:\n- Automatic retry with exponential backoff\n- Rate limit error handling (429 status)\n- Request throttling",
-    "version": "1.0.0",
-    "contact": {
-      "name": "LinkedIn Service API Support",
-      "email": "support@example.com"
-    },
-    "license": {
-      "name": "MIT License",
-      "url": "https://opensource.org/licenses/MIT"
-    }
+    "description": "LinkedIn profile data collection and management service",
+    "version": "1.0.0"
   },
-  "servers": [
-    {
-      "url": "http://localhost:8000",
-      "description": "Development server"
-    },
-    {
-      "url": "https://api.example.com",
-      "description": "Production server"
-    }
-  ],
-  "tags": [
-    {
-      "name": "health",
-      "description": "Health check and service status endpoints"
-    },
-    {
-      "name": "auth",
-      "description": "OAuth authentication endpoints for LinkedIn integration (stateless)"
-    },
-    {
-      "name": "data",
-      "description": "Stateless data collection endpoint - fetches all LinkedIn domains in parallel"
-    }
-  ],
   "paths": {
-    "/": {
-      "get": {
-        "tags": ["health"],
-        "summary": "Root endpoint",
-        "description": "Returns basic service information and status",
-        "operationId": "root",
-        "responses": {
-          "200": {
-            "description": "Service information",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "service": {
-                      "type": "string",
-                      "example": "linkedin-service"
-                    },
-                    "status": {
-                      "type": "string",
-                      "example": "ok"
-                    },
-                    "version": {
-                      "type": "string",
-                      "example": "1.0.0"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/healthz": {
-      "get": {
-        "tags": ["health"],
-        "summary": "Health check endpoint",
-        "description": "Kubernetes/Docker health check endpoint",
-        "operationId": "healthz",
-        "responses": {
-          "200": {
-            "description": "Service is healthy",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "status": {
-                      "type": "string",
-                      "example": "ok"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/auth/linkedin/login": {
       "get": {
-        "tags": ["auth"],
-        "summary": "Initiate LinkedIn OAuth flow",
-        "description": "Generate LinkedIn authorization URL with encoded user_id in state parameter. Returns auth_url that client should redirect to.",
-        "operationId": "login",
+        "tags": [
+          "auth"
+        ],
+        "summary": "Login",
+        "description": "Return LinkedIn authorization URL.\n\nThe user_id is encoded in the state parameter and will be returned by LinkedIn\nin the callback.",
+        "operationId": "login_api_auth_linkedin_login_get",
         "parameters": [
           {
             "name": "user_id",
             "in": "query",
             "required": true,
             "schema": {
-              "type": "string"
-            },
-            "description": "User identifier to associate with OAuth session",
-            "example": "test-user"
+              "type": "string",
+              "title": "User Id"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "LinkedIn authorization URL generated",
+            "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "auth_url": {
-                      "type": "string",
-                      "description": "LinkedIn OAuth authorization URL",
-                      "example": "https://www.linkedin.com/oauth/v2/authorization?response_type=code&client_id=xxx&state=encoded_state&scope=openid+profile&redirect_uri=http://localhost:8000/api/auth/linkedin/callback"
-                    }
-                  },
-                  "required": ["auth_url"]
-                },
-                "example": {
-                  "auth_url": "https://www.linkedin.com/oauth/v2/authorization?response_type=code&client_id=xxx&state=InRlc3QtdXNlciI%3D&scope=openid+profile&redirect_uri=http://localhost:8000/api/auth/linkedin/callback"
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -143,49 +51,47 @@
     },
     "/api/auth/linkedin/callback": {
       "get": {
-        "tags": ["auth"],
-        "summary": "OAuth callback from LinkedIn (redirect pattern)",
-        "description": "Receives authorization code from LinkedIn, exchanges it for access token, and redirects to frontend with token in URL parameters. The frontend URL is configured via FRONTEND_URL environment variable (default: http://localhost:5500).\n\n**Redirect URL Format**: `{FRONTEND_URL}?user_id={user_id}&access_token={token}&expires_in={seconds}`\n\n**Important**: This is NOT a JSON API endpoint - it returns an HTTP 302 redirect. The browser automatically follows the redirect and the frontend JavaScript captures the token from URL parameters.",
-        "operationId": "callback",
+        "tags": [
+          "auth"
+        ],
+        "summary": "Callback",
+        "description": "OAuth callback from LinkedIn.\n\nExchanges the authorization code for an access token and redirects back to frontend\nwith token in URL parameters. No token is stored in the database (stateless).\n\nThe frontend URL is configured via FRONTEND_URL environment variable.\nDefaults to http://localhost:3000 for development.",
+        "operationId": "callback_api_auth_linkedin_callback_get",
         "parameters": [
           {
             "name": "code",
             "in": "query",
             "required": true,
             "schema": {
-              "type": "string"
-            },
-            "description": "Authorization code from LinkedIn"
+              "type": "string",
+              "title": "Code"
+            }
           },
           {
             "name": "state",
             "in": "query",
             "required": true,
             "schema": {
-              "type": "string"
-            },
-            "description": "State parameter containing encoded user_id"
+              "type": "string",
+              "title": "State"
+            }
           }
         ],
         "responses": {
-          "302": {
-            "description": "Redirect to frontend with token in URL parameters",
-            "headers": {
-              "Location": {
-                "schema": {
-                  "type": "string",
-                  "example": "http://localhost:5500?user_id=test-user&access_token=AQV...&expires_in=5184000"
-                },
-                "description": "Frontend URL with token as query parameters"
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           },
-          "400": {
-            "description": "Invalid state parameter",
+          "422": {
+            "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Error"
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -195,112 +101,334 @@
     },
     "/api/data/collect": {
       "post": {
-        "tags": ["data"],
-        "summary": "Collect all LinkedIn domains in parallel (stateless)",
-        "description": "Fetches all 6 LinkedIn domains concurrently and returns the data directly. No data is stored on the server.\n\n**Domains Fetched**:\n- Bio (profile information)\n- Skills\n- Certifications\n- Education\n- Occupations (work experience)\n- Media (rich media content)\n\n**Process**:\n1. All 6 domains are fetched in parallel using asyncio.gather()\n2. Results are returned immediately with success/error status per domain\n3. No persistence - client is responsible for storing data\n\n**Performance**: Typical response time 2-5 seconds depending on LinkedIn API response times.",
-        "operationId": "collect_all_domains",
+        "tags": [
+          "data"
+        ],
+        "summary": "Collect All Domains",
+        "description": "Initiate asynchronous data collection for all domains.\nReturns a trace_id to track progress via the Dashboard API.",
+        "operationId": "collect_all_domains_api_data_collect_post",
         "parameters": [
           {
             "name": "user_id",
             "in": "query",
             "required": true,
             "schema": {
-              "type": "string"
-            },
-            "description": "LinkedIn user identifier",
-            "example": "test-user"
+              "type": "string",
+              "title": "User Id"
+            }
           },
           {
             "name": "access_token",
             "in": "query",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "description": "LinkedIn access token",
+              "title": "Access Token"
             },
-            "description": "Valid LinkedIn OAuth access token (obtained from callback)",
-            "example": "AQV..."
+            "description": "LinkedIn access token"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dashboard/tasks/{trace_id}": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "summary": "Get Task Status",
+        "description": "Get full state of a specific workflow trace",
+        "operationId": "get_task_status_api_dashboard_tasks__trace_id__get",
+        "parameters": [
+          {
+            "name": "trace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Trace ID",
+              "title": "Trace Id"
+            },
+            "description": "Trace ID"
           }
         ],
         "responses": {
           "200": {
-            "description": "Data collection completed (may include partial failures)",
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CollectResponse"
-                },
-                "example": {
-                  "user_id": "test-user",
-                  "timestamp": "2026-01-13T16:30:00.000000",
-                  "data": {
-                    "bio": {
-                      "_id": "test-user",
-                      "user_id": "test-user",
-                      "firstName": "John",
-                      "lastName": "Doe",
-                      "headline": "Software Engineer"
-                    },
-                    "skills": {
-                      "_id": "test-user",
-                      "skills": [
-                        { "name": "Python", "endorsements": 25 },
-                        { "name": "FastAPI", "endorsements": 10 }
-                      ]
-                    },
-                    "certifications": {
-                      "_id": "test-user",
-                      "certifications": []
-                    },
-                    "educations": {
-                      "_id": "test-user",
-                      "educations": []
-                    },
-                    "occupations": {
-                      "_id": "test-user",
-                      "positions": []
-                    },
-                    "media": {
-                      "_id": "test-user",
-                      "media": []
-                    }
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dashboard/users/{user_id}/activity": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "summary": "Get User Activity",
+        "description": "Get recent activity for a user",
+        "operationId": "get_user_activity_api_dashboard_users__user_id__activity_get",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "User ID",
+              "title": "User Id"
+            },
+            "description": "User ID"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dashboard/tasks/{trace_id}/retry": {
+      "post": {
+        "tags": [
+          "dashboard"
+        ],
+        "summary": "Retry Task",
+        "description": "Manually retry a failed task or step.\nSimple implementation: Re-emit the event that triggers the step.",
+        "operationId": "retry_task_api_dashboard_tasks__trace_id__retry_post",
+        "parameters": [
+          {
+            "name": "trace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Trace Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string"
                   },
-                  "errors": {},
-                  "summary": {
-                    "total_domains": 6,
-                    "successful": 6,
-                    "failed": 0
+                  {
+                    "type": "null"
                   }
-                }
+                ],
+                "description": "Specific step to retry, e.g. 'fetch_bio'. If None, retries whole task.",
+                "title": "Step Name"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           },
-          "401": {
-            "description": "Invalid or expired access token",
+          "422": {
+            "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Error"
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
-          },
-          "429": {
-            "description": "LinkedIn API rate limit exceeded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
+          }
+        }
+      }
+    },
+    "/api/webhooks/subscribe": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Subscribe Webhook",
+        "description": "Register a new webhook subscription",
+        "operationId": "subscribe_webhook_api_webhooks_subscribe_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_subscribe_webhook_api_webhooks_subscribe_post"
               }
             }
           },
-          "502": {
-            "description": "External service (LinkedIn API) error",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Error"
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Unsubscribe Webhook",
+        "description": "Remove a webhook subscription",
+        "operationId": "unsubscribe_webhook_api_webhooks_subscribe_delete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_unsubscribe_webhook_api_webhooks_subscribe_delete"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dashboard": {
+      "get": {
+        "summary": "Dashboard View",
+        "description": "Serve the dashboard HTML",
+        "operationId": "dashboard_view_dashboard_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/": {
+      "get": {
+        "summary": "Root",
+        "operationId": "root__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/healthz": {
+      "get": {
+        "summary": "Healthz",
+        "operationId": "healthz_healthz_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           }
@@ -310,89 +438,101 @@
   },
   "components": {
     "schemas": {
-      "CollectResponse": {
-        "type": "object",
+      "Body_subscribe_webhook_api_webhooks_subscribe_post": {
         "properties": {
-          "user_id": {
+          "target_url": {
             "type": "string",
-            "description": "User identifier",
-            "example": "test-user"
+            "title": "Target Url"
           },
-          "timestamp": {
-            "type": "string",
-            "format": "date-time",
-            "description": "ISO 8601 timestamp of collection",
-            "example": "2026-01-13T16:30:00.000000"
-          },
-          "data": {
-            "type": "object",
-            "description": "Successfully collected domain data",
-            "properties": {
-              "bio": {
-                "type": "object",
-                "description": "Profile bio data"
-              },
-              "skills": {
-                "type": "object",
-                "description": "Skills data"
-              },
-              "certifications": {
-                "type": "object",
-                "description": "Certifications data"
-              },
-              "educations": {
-                "type": "object",
-                "description": "Education history data"
-              },
-              "occupations": {
-                "type": "object",
-                "description": "Work experience data"
-              },
-              "media": {
-                "type": "object",
-                "description": "Rich media content data"
-              }
-            }
-          },
-          "errors": {
-            "type": "object",
-            "description": "Errors encountered per domain (if any)",
-            "additionalProperties": {
+          "events": {
+            "items": {
               "type": "string"
             },
-            "example": {
-              "media": "LinkedIn API returned 404"
-            }
-          },
-          "summary": {
-            "type": "object",
-            "properties": {
-              "total_domains": {
-                "type": "integer",
-                "example": 6
-              },
-              "successful": {
-                "type": "integer",
-                "example": 5
-              },
-              "failed": {
-                "type": "integer",
-                "example": 1
-              }
-            }
+            "type": "array",
+            "title": "Events"
           }
         },
-        "required": ["user_id", "timestamp", "data", "errors", "summary"]
-      },
-      "Error": {
         "type": "object",
+        "required": [
+          "target_url",
+          "events"
+        ],
+        "title": "Body_subscribe_webhook_api_webhooks_subscribe_post"
+      },
+      "Body_unsubscribe_webhook_api_webhooks_subscribe_delete": {
+        "properties": {
+          "target_url": {
+            "type": "string",
+            "title": "Target Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "target_url"
+        ],
+        "title": "Body_unsubscribe_webhook_api_webhooks_subscribe_delete"
+      },
+      "HTTPValidationError": {
         "properties": {
           "detail": {
-            "type": "string",
-            "description": "Error message",
-            "example": "Invalid access token"
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
           }
-        }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "LoginResponse": {
+        "properties": {
+          "auth_url": {
+            "type": "string",
+            "maxLength": 2083,
+            "minLength": 1,
+            "format": "uri",
+            "title": "Auth Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "auth_url"
+        ],
+        "title": "LoginResponse"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
       }
     }
   }

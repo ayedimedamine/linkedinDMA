@@ -1,7 +1,7 @@
 import asyncio
 from typing import Optional, Dict, Any
 import httpx
-from app.config import settings
+from app.core.config import get_settings
 from app.core.exceptions import (
     LinkedInAPIError,
     LinkedInRateLimitError,
@@ -19,7 +19,8 @@ class LinkedInClient:
     """
 
     def __init__(self, access_token: Optional[str] = None, base: Optional[str] = None):
-        self.base = base or getattr(settings, "LINKEDIN_API_BASE", "https://api.linkedin.com")
+        self.settings = get_settings()
+        self.base = base or getattr(self.settings, "LINKEDIN_API_BASE", "https://api.linkedin.com")
         self.access_token = access_token
         self.retries = 2
         self.backoff_factor = 0.5
@@ -32,7 +33,7 @@ class LinkedInClient:
         h = dict(headers or {})
         # default Linkedin-Version
         if "Linkedin-Version" not in h:
-            h["Linkedin-Version"] = settings.LINKEDIN_VERSION
+            h["Linkedin-Version"] = self.settings.LINKEDIN_VERSION
         if token_header and self.access_token and "Authorization" not in h:
             h["Authorization"] = f"Bearer {self.access_token}"
         return h
@@ -127,4 +128,10 @@ class LinkedInClient:
 
     async def aclose(self):
         await self._client.aclose()
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, exc_type, exc_value, traceback):
+        await self.aclose()
 

@@ -40,7 +40,7 @@ async def callback(params: OAuthCallbackParams = Depends()):
     logger.info("OAuth token exchanged for user_id=%s", user_id)
     
     # Get frontend URL from environment or use default
-    frontend_url = os.getenv("FRONTEND_URL", "http://localhost:5500/linkedin-service/example_frontend.html")
+    frontend_url = os.getenv("FRONTEND_URL", "http://localhost:8000/")
     
     # Redirect to frontend root with token in URL parameters
     # Frontend is a single HTML page, not /auth/callback route

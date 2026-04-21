@@ -7,12 +7,18 @@ from typing import Callable, Any, Dict
 
 from fastapi import Depends
 
-from app.dependencies import get_mongo_db
+from app.clients.mongodb import get_mongo_db
 from app.core.exceptions import (
-    MissingParameterError,
     MissingTokenError,
     ExpiredTokenError,
 )
+from fastapi import Request, Depends, HTTPException, status, WebSocket
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
+from fastapi.security.utils import get_authorization_scheme_param
+import os
+import secrets
+import base64
+import binascii
 
 
 def hash_password(password: str) -> str:
@@ -67,7 +73,7 @@ async def get_access_token(user_id: str, db=Depends(get_mongo_db)) -> str:
 
     from app.oauth.repository import TokenRepository  # local import to avoid circular dependency
     repo = TokenRepository(db)
-    token_doc = repo.get(user_id)
+    token_doc = await repo.get(user_id)
 
     if not token_doc:
         raise MissingTokenError(f"No token found for user {user_id}. Please perform LinkedIn OAuth.")
@@ -117,3 +123,51 @@ async def get_access_token(user_id: str, db=Depends(get_mongo_db)) -> str:
 #         return await func(*args, **kwargs)
 
 #     return wrapper
+
+# --- Basic Authentication ---
+
+security = HTTPBasic()
+
+def verify_credentials(username, password):
+    # Defaults to admin:admin if not set
+    correct_username = os.getenv("DASHBOARD_USER", "admin")
+    correct_password = os.getenv("DASHBOARD_PASS", "admin")
+    
+    is_correct_username = secrets.compare_digest(username.encode("utf8"), correct_username.encode("utf8"))
+    is_correct_password = secrets.compare_digest(password.encode("utf8"), correct_password.encode("utf8"))
+    return is_correct_username and is_correct_password
+
+def verify_dashboard_access(credentials: HTTPBasicCredentials = Depends(security)):
+    """Basic Auth for Dashboard Access (HTTP)"""
+    if not verify_credentials(credentials.username, credentials.password):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect username or password",
+            headers={"WWW-Authenticate": "Basic"},
+        )
+    return credentials.username
+
+async def verify_dashboard_access_ws(websocket: WebSocket):
+    """
+    Basic Auth for Dashboard Access (WebSocket)
+    Validated via a session cookie set by the dashboard page since browsers 
+    don't support custom headers on WebSocket handshake.
+    """
+    token = websocket.cookies.get("ws_token")
+    if not token or token != "authorized":
+        # Check Authorization header as fallback (for non-browser clients)
+        auth_header = websocket.headers.get("Authorization")
+        if auth_header:
+            scheme, param = get_authorization_scheme_param(auth_header)
+            if scheme.lower() == "basic":
+                try:
+                    decoded = base64.b64decode(param).decode("ascii")
+                    username, _, password = decoded.partition(":")
+                    if verify_credentials(username, password):
+                        return username
+                except:
+                    pass
+        
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Missing or invalid authentication")
+    
+    return "admin"

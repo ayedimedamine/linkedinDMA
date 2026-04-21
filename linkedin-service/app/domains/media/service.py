@@ -1,4 +1,4 @@
-from typing import List, Dict, Any
+from typing import List, Optional, Dict, Any
 from ..base.domain_service import BaseDomainService
 from ..base.domain_enum import DomainEnum
 from .mapper import map_snapshot_to_mongo

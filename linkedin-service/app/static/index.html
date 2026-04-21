@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LinkedIn Orchestrator | Documentation & Monitor</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        .docs-container {
+            max-width: 800px;
+            margin: 0 auto;
+            color: #334155;
+            /* Dark Slate for visibility on light bg */
+            line-height: 1.6;
+        }
+
+        .docs-section {
+            margin-bottom: 3rem;
+        }
+
+        .docs-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid #cbd5e1;
+            color: #0f172a;
+        }
+
+        .docs-subtitle {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-top: 1.5rem;
+            margin-bottom: 0.75rem;
+            color: #475569;
+        }
+
+        .docs-code {
+            background: #1e293b;
+            color: #e2e8f0;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            overflow-x: auto;
+            border: 1px solid #334155;
+        }
+
+        .feature-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+
+        .feature-card {
+            background: #1e293b;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            border: 1px solid #334155;
+            color: #e2e8f0;
+        }
+
+        .feature-icon {
+            font-size: 1.5rem;
+            margin-bottom: 0.5rem;
+            color: #3b82f6;
+        }
+
+        /* --- Login Overlay --- */
+        .login-overlay {
+            position: fixed;
+            inset: 0;
+            background: #f8fafc;
+            z-index: 2000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.3s, transform 0.3s;
+        }
+
+        .login-overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+            transform: scale(1.1);
+        }
+
+        .login-card {
+            background: white;
+            padding: 2.5rem;
+            border-radius: 1rem;
+            box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+            border: 1px solid #e2e8f0;
+        }
+
+        .login-input {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 0.5rem;
+            font-size: 1rem;
+            margin-bottom: 1rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .login-input:focus {
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+
+        .login-btn-large {
+            width: 100%;
+            padding: 0.75rem;
+            background: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 0.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .login-btn-large:hover {
+            background: #2563eb;
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Login Overlay -->
+    <div id="login-overlay" class="login-overlay">
+        <div class="login-card">
+            <div style="margin-bottom: 1.5rem;">
+                <!-- Inline SVG for instant loading -->
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"
+                    style="width: 3.5rem; height: 3.5rem; fill: #3b82f6;">
+                    <path
+                        d="M416 32H31.9C14.3 32 0 46.5 0 64.3v383.4C0 465.5 14.3 480 31.9 480H416c17.6 0 32-14.5 32-32.3V64.3c0-17.8-14.4-32.3-32-32.3zM135.4 416H69V202.2h66.5V416zm-33.2-243c-21.3 0-38.5-17.3-38.5-38.5S80.9 96 102.2 96c21.2 0 38.5 17.3 38.5 38.5 0 21.3-17.2 38.5-38.5 38.5zm282.1 243h-66.4V312c0-24.8-.5-56.7-34.5-56.7-34.6 0-39.9 27-39.9 54.9V416h-66.4V202.2h63.7v29.2h.9c8.9-16.8 30.6-34.5 62.9-34.5 67.2 0 79.7 44.3 79.7 101.9V416z" />
+                </svg>
+            </div>
+            <h1 style="font-size: 1.5rem; font-weight: 700; color: #0f172a; margin-bottom: 0.5rem;">Orchestrator</h1>
+            <p style="color: #64748b; margin-bottom: 2rem;">Sign in to check your data collection status.</p>
+
+            <form onsubmit="event.preventDefault(); window.handleMainLogin();">
+                <input type="text" id="login-uid-main" placeholder="Enter User ID" class="login-input"
+                    autocomplete="off">
+                <button type="submit" class="login-btn-large">Sign In <i class="fa-solid fa-arrow-right"
+                        style="margin-left:0.5rem;"></i></button>
+            </form>
+        </div>
+    </div>
+
+    <!-- FAST AUTH CHECK -->
+    <script>
+        (function () {
+            var token = localStorage.getItem('access_token');
+            var user = localStorage.getItem('user_id');
+            if (token && user) {
+                // If redundant check, overlay might flicker if JS slow?
+                // But this is inline sync script, so it blocks rendering until done.
+                // It should add 'hidden' class before first paint.
+                document.getElementById('login-overlay').classList.add('hidden');
+            }
+        })();
+    </script>
+
+    <!-- Header -->
+    <header class="app-header">
+        <div class="brand">
+            <i class="fa-brands fa-linkedin"></i> Orchestrator
+        </div>
+        <nav class="tab-nav">
+            <button class="tab-btn active" onclick="switchTab('dashboard')">Overview</button>
+            <button class="tab-btn" onclick="switchTab('history')">Monitor & History</button>
+            <button class="tab-btn" onclick="switchTab('webhooks')">Webhooks</button>
+            <button class="tab-btn" onclick="switchTab('logs')">System Logs</button>
+        </nav>
+
+        <div class="header-right">
+            <div id="ws-status" class="status-badge"><i class="fa-solid fa-circle-notch fa-spin"></i> Connecting...
+            </div>
+            <div id="auth-widget" style="display:flex; gap:0.5rem; align-items:center;">
+                <div id="auth-form" style="display:flex; gap:0.5rem;">
+                    <!-- Small header input still here but will be hidden or mostly unused if using main login -->
+                    <input type="text" id="user-id-input" placeholder="User ID"
+                        style="width:120px; font-size:0.8rem; padding:0.25rem; display:none;">
+                    <!-- Hidden input to maintain JS compat or just replace later -->
+                </div>
+                <div id="user-info" class="hidden" style="display:flex; gap:1rem; align-items:center;">
+                    <span id="display-user-id" style="font-weight:600; font-size:0.9rem;"></span>
+                    <button onclick="logout()" style="background:none; border:none; color:#94a3b8; cursor:pointer;"
+                        title="Logout"><i class="fa-solid fa-right-from-bracket"></i></button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Content -->
+    <main class="app-content">
+
+        <!-- Tab 1: Overview (Documentation) -->
+        <div id="tab-dashboard" class="tab-pane active">
+            <div class="docs-container">
+                <div class="docs-section">
+                    <h2 class="docs-title">LinkedIn Service Orchestrator</h2>
+                    <p>A high-performance, event-driven architecture for collecting and processing LinkedIn profile
+                        data. This service handles authentication, rate limiting, and distributed data processing
+                        automatically.</p>
+
+                    <div class="feature-grid">
+                        <div class="feature-card">
+                            <div class="feature-icon"><i class="fa-solid fa-network-wired"></i></div>
+                            <strong>Event Driven</strong>
+                            <p style="font-size:0.8rem; color:#94a3b8;">Built on Redis Streams for non-blocking
+                                asynchronous processing.</p>
+                        </div>
+                        <div class="feature-card">
+                            <div class="feature-icon"><i class="fa-solid fa-shield-halved"></i></div>
+                            <strong>Resilient</strong>
+                            <p style="font-size:0.8rem; color:#94a3b8;">Automatic retries, Dead Letter Queues (DLQ), and
+                                smart rate limit handling.</p>
+                        </div>
+                        <div class="feature-card">
+                            <div class="feature-icon"><i class="fa-solid fa-bolt"></i></div>
+                            <strong>Real-time</strong>
+                            <p style="font-size:0.8rem; color:#94a3b8;">Live WebSocket updates and Webhook
+                                notifications.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="docs-section">
+                    <h2 class="docs-title">API Quickstart</h2>
+                    <p>Triggering a collection run is simple via the REST API.</p>
+
+                    <h3 class="docs-subtitle">Start Collection</h3>
+                    <div class="docs-code">
+                        POST /api/data/collect?user_id=target_user
+
+                        Response: 202 Accepted
+                    </div>
+
+                    <h3 class="docs-subtitle">Data Flow</h3>
+                    <ul style="list-style:disc; margin-left:1.5rem; margin-top:0.5rem; color:#475569;">
+                        <li><strong>Auth</strong>: Validates session cookies.</li>
+                        <li><strong>Fetch</strong>: Parallel workers fetch Bio, Skills, Experience, etc.</li>
+                        <li><strong>Transform</strong>: Normalizes HTML to structured JSON.</li>
+                        <li><strong>Merge</strong>: Consolidates all domains into a final profile object.</li>
+                    </ul>
+                </div>
+
+                <div class="docs-section">
+                    <h2 class="docs-title">Architecture Internals</h2>
+                    <p>The system uses a <strong>Choreography</strong> pattern where services react to events.</p>
+                    <div
+                        style="background:#0f172a; padding:1rem; border-radius:0.5rem; margin-top:1rem; text-align:center;">
+                        <span style="color:#3b82f6;">API</span>
+                        <i class="fa-solid fa-arrow-right" style="color:#64748b; margin:0 0.5rem;"></i>
+                        <span style="color:#ef4444;">Redis Stream</span>
+                        <i class="fa-solid fa-arrow-right" style="color:#64748b; margin:0 0.5rem;"></i>
+                        <span style="color:#22c55e;">Workers</span>
+                        <i class="fa-solid fa-arrow-right" style="color:#64748b; margin:0 0.5rem;"></i>
+                        <span style="color:#eab308;">MongoDB / MinIO</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab 2: Monitor & History (Formerly Dashboard) -->
+        <div id="tab-history" class="tab-pane">
+            <div class="dashboard-layout">
+                <aside class="mini-sidebar">
+                    <div style="margin-bottom:1rem; display:flex; justify-content:space-between; align-items:center;">
+                        <span style="font-weight:600; font-size:0.9rem;">Runs</span>
+                        <button onclick="startCollection()"
+                            style="background:none; border:none; color:#3b82f6; cursor:pointer;" title="New Run"><i
+                                class="fa-solid fa-plus"></i></button>
+                    </div>
+                    <!-- Combined Sidebar Host -->
+                    <div id="history-list-sidebar" class="history-list">
+                        <div style="text-align:center;color:#94a3b8;font-size:0.8rem;">Loading history...</div>
+                    </div>
+                </aside>
+
+                <div class="viz-area">
+                    <!-- Workflow Graph -->
+                    <div id="viz-container" class="hidden">
+                        <div
+                            style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                            <h2 style="font-size: 1.25rem; font-weight: 600;">Workflow Graph</h2>
+                            <button class="nav-btn-small" onclick="showTimeline()"
+                                style="background: #334155; padding: 0.25rem 0.75rem; border-radius: 999px; font-size: 0.75rem; color: white; border: none; cursor: pointer;">
+                                <i class="fa-solid fa-clock-rotate-left"></i> Timeline
+                            </button>
+                        </div>
+                        <div class="graph-container" id="workflow-graph-container"></div>
+                    </div>
+                    <!-- Domain Grid -->
+                    <div id="grid-container" class="domain-grid hidden"></div>
+                    <!-- Empty State -->
+                    <div id="empty-state" style="text-align: center; margin-top: 4rem; color: #94a3b8;">
+                        <i class="fa-regular fa-folder-open"
+                            style="font-size: 3rem; margin-bottom: 1rem; opacity: 0.5;"></i>
+                        <p>Select a trace from the sidebar to view details.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab 3: Webhooks -->
+        <div id="tab-webhooks" class="tab-pane">
+            <div class="webhook-layout">
+                <!-- Config -->
+                <div class="wh-panel wh-config">
+                    <h3>Subscribe Webhook</h3>
+                    <div style="display:flex; flex-direction:column; gap:0.5rem;">
+                        <label style="font-size:0.8rem; color:#64748b;">Target URL</label>
+                        <input type="text" id="wh-url" placeholder="https://webhook.site/...">
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:0.5rem;">
+                        <div style="display:flex; justify-content:space-between;">
+                            <label style="font-size:0.8rem; color:#64748b;">Events</label>
+                            <button onclick="selectAllEvents()"
+                                style="font-size:0.7rem; border:none; background:none; color:#3b82f6; cursor:pointer;">Select
+                                All</button>
+                        </div>
+                        <div id="wh-events-options"
+                            style="display:flex; flex-direction:column; gap:0.25rem; font-size:0.85rem; max-height:150px; overflow-y:auto; border:1px solid #e2e8f0; padding:0.5rem; border-radius:0.25rem;">
+                            <!-- Checkboxes injected JS -->
+                        </div>
+                    </div>
+                    <button class="nav-btn" onclick="createSubscription()">Subscribe</button>
+                </div>
+
+                <!-- Active Subs -->
+                <div class="wh-panel wh-subs">
+                    <h3>Active Subscriptions</h3>
+                    <div id="wh-subs-list" style="font-size:0.85rem;">Loading...</div>
+                </div>
+
+                <!-- Logs -->
+                <div class="wh-panel wh-logs">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+                        <h3>Live Delivery Logs</h3>
+                        <span id="wh-status" class="status-badge connected" style="font-size:0.7rem;">Listening</span>
+                    </div>
+                    <div id="wh-logs-stream" class="log-stream">
+                        <!-- Stream -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab 4: Logs (System) -->
+        <div id="tab-logs" class="tab-pane">
+            <div id="console-logs" class="terminal-view">
+                <!-- Global JS logs -->
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Drawer -->
+    <div class="drawer-backdrop" id="drawer-backdrop" onclick="closeDrawer()"></div>
+    <div class="drawer" id="details-drawer">
+        <div class="drawer-header">
+            <h3 id="drawer-title">Details</h3>
+            <button onclick="closeDrawer()" style="background:none;border:none;cursor:pointer;"><i
+                    class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="drawer-content" id="drawer-content"></div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+    <script>mermaid.initialize({ startOnLoad: false, theme: 'neutral', securityLevel: 'loose' });</script>
+    <script src="/static/js/dashboard-advanced.js"></script>
+</body>
+
+</html>

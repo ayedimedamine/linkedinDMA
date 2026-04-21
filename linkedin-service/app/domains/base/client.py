@@ -1,5 +1,5 @@
 from typing import Optional, Union
-from app.config import settings
+from app.core.config import get_settings
 from .domain_enum import DomainEnum
 from app.clients.linkedin_client import LinkedInClient
 from .models import BaseSnapshotResponse
@@ -11,6 +11,7 @@ async def fetch_snapshot(domain: Union[str, DomainEnum], access_token: str, star
 
     Returns parsed JSON payload.
     """
+    settings = get_settings()
     base = settings.LINKEDIN_API_BASE
     url = f"{base.rstrip('/')}/rest/memberSnapshotData"
     # accept DomainEnum or raw string

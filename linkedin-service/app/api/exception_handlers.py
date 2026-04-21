@@ -32,7 +32,12 @@ logger = logging.getLogger("app.exception_handlers")
 async def http_exception_handler(request: Request, exc: StarletteHTTPException):
     """Handle standard HTTP exceptions from FastAPI/Starlette."""
     payload = ErrorResponse(error="http_error", detail=str(exc.detail)).dict()
-    return JSONResponse(status_code=exc.status_code, content=payload)
+    # Important: Propagate headers (e.g. WWW-Authenticate for Basic Auth)
+    return JSONResponse(
+        status_code=exc.status_code, 
+        content=payload,
+        headers=exc.headers
+    )
 
 
 async def not_found_exception_handler(request: Request, exc: NotFoundError):

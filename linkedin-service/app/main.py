@@ -1,20 +1,44 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
 from contextlib import asynccontextmanager
 import logging
 import time
 import json
 from pathlib import Path
+import asyncio
 
-# Configure logging before importing routers so they inherit the configuration
+from fastapi import Request, Depends, HTTPException, status, WebSocket
 from .core.logging import configure_logging
+from .core.security import verify_dashboard_access, verify_dashboard_access_ws
+import os
+
+from fastapi.staticfiles import StaticFiles
+
+# Configure logging
 configure_logging()
 logger = logging.getLogger("app")
 access_logger = logging.getLogger("app.access")
 
-from .api import auth, data
+# API Routers
+from .api import auth, data, dashboard, webhooks
 from .api.exception_handlers import register_exception_handlers
-from fastapi import Request
+
+# Core Services
+from .clients.mongodb import db
+from .clients.redis import redis_client
+from .clients.minio import minio_client
+
+# Worker Services
+from .services.controller import collection_manager
+from .services.webhook_dispatcher import webhook_dispatcher
+from .services.websocket_manager import websocket_manager
+from .workers.fetcher import fetcher_worker
+from .workers.transformer import transformer_worker
+from .workers.archiver import archiver_worker
+from .workers.state_updater import state_updater_worker
+from .workers.scheduler import scheduler_worker
+from .workers.merger import merger_worker
 
 
 def load_openapi_schema():
@@ -28,10 +52,32 @@ def load_openapi_schema():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    logger.info("linkedin-service starting (stateless mode - no database)")
+    logger.info("linkedin-service starting (production mode)")
+    
+    # 1. Infrastructure Connections
+    db.connect()
+    await redis_client.connect()
+    minio_client.connect()
+    
+    # 2. Start Background Workers
+    # In a real microservices deployment, these would run in separate containers.
+    # For this setup, we run them as background tasks in the API event loop.
+    asyncio.create_task(collection_manager.start())
+    asyncio.create_task(webhook_dispatcher.start())
+    asyncio.create_task(fetcher_worker.start())
+    asyncio.create_task(transformer_worker.start())
+    asyncio.create_task(merger_worker.start())
+    asyncio.create_task(archiver_worker.start())
+    asyncio.create_task(state_updater_worker.start())
+    asyncio.create_task(websocket_manager.start_broadcasting())
+    asyncio.create_task(scheduler_worker.start())
+    
     try:
         yield
     finally:
+        # 3. Cleanup
+        db.close()
+        await redis_client.close()
         logger.info("linkedin-service shutting down")
 
 
@@ -109,14 +155,49 @@ async def log_requests(request: Request, call_next):
 # Register exception handlers
 register_exception_handlers(app)
 
-# Mount the auth router at the path expected by the Postman collection
+# Mount Routers
+# All API endpoints are now protected by Basic Auth
+protected_deps = [Depends(verify_dashboard_access)]
+
+# Auth router remains public to allow OAuth flow / Callbacks
 app.include_router(auth.router, prefix="/api/auth/linkedin", tags=["auth"])
-app.include_router(data.router, prefix="/api/data", tags=["data"])
+
+app.include_router(data.router, prefix="/api/data", tags=["data"], dependencies=protected_deps)
+app.include_router(dashboard.router, prefix="/api/dashboard", tags=["dashboard"], dependencies=protected_deps)
+app.include_router(webhooks.router, prefix="/api/webhooks", tags=["webhooks"], dependencies=protected_deps)
+
+# WebSocket Endpoint
+@app.websocket("/ws/dashboard")
+async def websocket_endpoint(websocket: WebSocket, user: str = Depends(verify_dashboard_access_ws)):
+    """Secure WebSocket Endpoint"""
+    await websocket_manager.connect(websocket)
 
 
-@app.get("/")
-def root():
-    return {"service": "linkedin-service", "status": "ok", "version": "1.0.0"}
+# Mount Static Files
+app.mount("/static", StaticFiles(directory="app/static"), name="static")
+
+@app.get("/dashboard", response_class=HTMLResponse, dependencies=[Depends(verify_dashboard_access)])
+@app.get("/", response_class=HTMLResponse, dependencies=[Depends(verify_dashboard_access)])
+async def dashboard_view():
+    """Serve the dashboard HTML and set WS auth cookie"""
+    dashboard_path = Path("app/static/index.html")
+    if dashboard_path.exists():
+        with open(dashboard_path, "r") as f:
+            content = f.read()
+        
+        response = HTMLResponse(content=content)
+        # Set a simple token cookie for WS auth
+        # In a real app, use a proper signed session token
+        response.set_cookie(
+            key="ws_token", 
+            value="authorized", 
+            max_age=3600 * 24, # 24 hours
+            httponly=True, 
+            samesite="lax"
+        )
+        return response
+        
+    return "Dashboard file not found. Ensure app/static/index.html exists."
 
 
 @app.get("/healthz")
